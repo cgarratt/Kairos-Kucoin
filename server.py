@@ -1,7 +1,8 @@
 """Kairos KuCoin MCP: public Spot primary valuation, read-only."""
 import os
 from fastmcp import FastMCP
-from market_data import spot_prices
+from starlette.responses import JSONResponse
+from market_data import spot_health, spot_prices
 from history_data import ohlcv, history_snapshot
 EXPECTED_TOOLS = (
     'get_kairos_kucoin_service_info',
@@ -11,10 +12,16 @@ EXPECTED_TOOLS = (
 )
 mcp=FastMCP('Kairos KuCoin Market Data')
 
+@mcp.custom_route('/health', methods=['GET'])
+async def health(request):
+    return JSONResponse({'status': 'UP', 'service': 'MCP_KuCoin', 'version': '1.1.2',
+                         'upstream_spot': spot_health()}, headers={'Cache-Control': 'no-store'})
+
+
 @mcp.tool()
 def get_kairos_kucoin_service_info() -> dict:
     """Local release identity and capabilities; no upstream API request."""
-    return {'service':'MCP_KuCoin','version':'1.1.1',
+    return {'service':'MCP_KuCoin','version':'1.1.2',
             'release_suite':'2026.11.04.1','read_only':True,'expected_tool_count':len(EXPECTED_TOOLS),
             'expected_tools':list(EXPECTED_TOOLS),'data_scope':'Primary KuCoin Spot and closed daily history, separate from Binance'}
 

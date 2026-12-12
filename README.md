@@ -1,75 +1,47 @@
-# Kairos KuCoin MCP 1.1.1
+# Kairos KuCoin MCP 1.1.2
 
-Release de código: cuatro herramientas MCP registradas y Docker corregido.
-Solo datos públicos; no claves de exchange, saldos privados, órdenes o transferencias.
+Datos públicos de KuCoin Spot, en solo lectura. Integración KINV-415-KUCOIN-RECOVERY-20261212-01.
 
-## Corrección
+## Diagnóstico de Spot
 
-El ZIP 1.1.0 registra cuatro herramientas, pero su Dockerfile solo copiaba server.py
- y market_data.py: faltaban history_data.py y technical.py. En una construcción
-limpia ese paquete no podía importar el servidor histórico correctamente.
-Este release copia los cuatro módulos necesarios y añade pruebas de descubrimiento
-MCP con FastMCP 2.14.7. Service info devuelve versión 1.1.1 y catálogo esperado.
-El catálogo esperado es diagnóstico: la prueba real es tools/list.
+La consulta usa el endpoint oficial GET https://api.kucoin.com/api/v1/market/allTickers.
+El MCP conserva sus cuatro herramientas y los doce símbolos admitidos. La
+validación del lote completo incluye PLUME y VIRTUAL por compatibilidad histórica.
+KairosInvest puede solicitar el subconjunto de diez activos con `symbols`.
 
-No se ha identificado qué código está ejecutándose en el servicio actual ni si
-ChatGPT conserva un catálogo anterior. La corrección del ZIP no demuestra por sí
-sola la causa de que solo aparezcan dos herramientas en la conexión existente.
+Las respuestas fallidas conservan `DATA_ERROR` y `records: []`. Los nuevos campos
+incluyen `http_status`, `provider_code`, `provider_message`, `error_category` y
+`observed_at_utc`. Los campos no observados se devuelven como null. Durante un
+límite de frecuencia se conserva HTTP efectivo 429 para consumidores existentes
+y se informa el HTTP original en `upstream_http_status` en la respuesta que
+observó el error. Cada llamada bloqueada incluye la espera restante. Las cabeceras,
+el cuerpo completo y los textos con datos sensibles no se registran.
 
-## Actualizar el servicio existente
+`GET /health` mide la disponibilidad del servidor y devuelve el último estado
+Spot observado por ese proceso, o `NOT_CHECKED` tras un arranque. Una observación
+envejecida aparece como `STALE`. La ruta es pasiva y nunca consulta a KuCoin.
 
-1. Descomprimir y reemplazar los archivos del repositorio MCP por el contenido
-   de kairos-kucoin-connector. No subir el ZIP como único archivo del repositorio.
-2. Mantener Root Directory apuntando a la carpeta del Dockerfile y conservar URL,
-   variables y servicio actuales. No modificar el repositorio ni servicio KairosWeb.
-3. Desplegar el commit nuevo en el servicio KuCoin de Render. Si aparece un build
-   antiguo, utilizar un nuevo build sin caché desde el panel disponible.
-4. Ejecutar el verificador del catálogo remoto:
+El servicio mantiene la caché Spot de hasta 60 segundos y la pausa de frecuencia
+persistida en SQLite en el proceso existente. La caché conserva el timestamp
+original. Una cotización vencida o inválida no se sirve como precio vigente.
+
+## Validación
 
 ```bash
 python -m pip install -r requirements.txt
-python verify_tools.py https://TU-SERVICIO.onrender.com/mcp
-```
-
-Debe devolver status OK, versión 1.1.1 y exactamente cuatro herramientas. No consulta
-precios ni históricos upstream. Si no coincide, revisar commit, Root Directory,
-Dockerfile y URL efectiva. No repetir llamadas durante pausas de un proveedor.
-5. Actualizar la conexión MCP en ChatGPT mediante la opción de refrescar herramientas
-   que ofrezca la cuenta y verificar en una conversación nueva. Si sigue mostrando
-   dos, revisar la conexión/catálogo de ChatGPT antes de cambiar el código otra vez.
-   No crear simultáneamente otra copia del mismo conector sin resolver la existente.
-6. Pedir `get_kairos_kucoin_ohlcv` de BTCUSDT, interval 1d, limit 90 y comprobar
-   status OK, continuidad y último cierre UTC. Un fallo upstream no se soluciona
-   repitiendo ni solicitando el snapshot completo.
-
-No se ha desplegado este paquete ni verificado upstream real en esta entrega.
-
-## Herramientas expuestas por este código
-
-- get_kairos_kucoin_service_info: identidad y catálogo esperado; sin upstream.
-- get_kairos_kucoin_spot_prices(symbols=None): 12 pares USDT, observación original,
-  caché 60s y validación completa. No consulta históricos.
-- get_kairos_kucoin_ohlcv(symbol="BTCUSDT",interval="1d",limit=999): diarios cerrados
-  UTC, límite 1..1500, caché SQLite incremental. No devuelve semanas del proveedor.
-- get_kairos_kucoin_history_snapshot(): actualización conjunta explícita de las 12
-  series diarias e indicadores. No refresca Spot y falla sin publicar conjunto parcial.
-
-Las firmas y nombres se conservan. No se modifican cálculo, precios o reglas de
-históricos. HYPEUSDT sirve para valoración; macro HYPE/USDC sigue en Hyperliquid.
-
-Caché: KUCOIN_GUARD_DB, default /tmp/kairos-kucoin-guard.sqlite3. Render Free puede
-perder ese archivo al reiniciar; no se provisionan discos. Un solo worker mantiene
-coordinación local. Guardias 418/429 y Retry-After compartidos, sin reintentos automáticos.
-
-Los consumidores deben convertir campos OHLC de texto a números finitos y adaptar
-interval 1d/1D según su contrato antes de usar el agente Estructura y Ciclo.
-
-## Validación local
-
-```bash
 python -m unittest discover -v
+python verify_tools.py https://kairos-kucoin.onrender.com/mcp --expected-version 1.1.1 --spot
 ```
 
-24 pruebas aprobadas: mercado, históricos, catálogo MCP exacto, esquema OHLCV,
-despacho de herramientas históricas con datos sintéticos y simulación de los
-archivos COPY de Docker. No se construyó una imagen Docker ni se verificó Render.
+El último comando comprueba la línea base desplegada. Para un candidato ya
+desplegado en un entorno autorizado, usa su URL y omite `--expected-version`
+para exigir 1.1.2. Sin `--spot` solo consulta el catálogo y la versión. Después
+de una consulta Spot, revisar `/health` y correlacionar `observed_at_utc` con
+`kucoin_spot_upstream` en los logs. Respetar `retry_after_seconds` si aparece.
+
+En producción Render sigue a `main` automáticamente. Mantener el PR sin fusionar
+durante el diagnóstico. Si una promoción futura requiere revertir, usar el
+despliegue estable anterior o revertir el commit aprobado. La línea base
+`a6b4e31c0ce995c9f6a79fcc600278651123f6db` es un punto de reversión del código,
+aunque conserva el incidente Spot observado. Los históricos diarios y su caché
+mantienen sus propias validaciones y rutas.

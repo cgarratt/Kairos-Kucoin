@@ -1,6 +1,6 @@
 {
-  "version": "1.1.1",
-  "tests_passed": 24,
+  "version": "1.1.2",
+  "tests_passed": 31,
   "fastmcp_tested": "2.14.7",
   "mcp_catalog_in_memory_verified": true,
   "historical_dispatch_synthetic_verified": true,
@@ -8,5 +8,7 @@
   "docker_image_built": false,
   "remote_deployment_verified": false,
   "upstream_live_verified": false,
-  "chatgpt_catalog_refreshed": false
+  "chatgpt_catalog_refreshed": false,
+  "health_passive_verified": true,
+  "production_candidate_deployed": false
 }
