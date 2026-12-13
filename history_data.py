@@ -19,6 +19,10 @@ _LOCK=threading.RLock()
 DAY=86400
 CANDLES_URL='https://api.kucoin.com/api/v1/market/candles'
 
+# History only. Listing and continuous coverage must be confirmed by the venue.
+BTC_HISTORY = frozenset(t + 'BTC' for t in
+                        ('ETH','SOL','LINK','HBAR','SUI','ONDO','PUMP','PEPE'))
+
 def _positive(v,zero=False):
     if isinstance(v,bool):raise ValueError('Boolean candle number')
     n=float(v)
@@ -26,7 +30,7 @@ def _positive(v,zero=False):
     return n
 
 def normalize_candles(payload,start,end):
-    if not isinstance(payload,dict) or payload.get('code')!='200000':raise ValueError('KuCoin candle API status not OK')
+    if not isinstance(payload,dict) or market.provider_details(payload)[0]!='200000':raise ValueError('KuCoin candle API status not OK')
     rows=payload.get('data')
     if not isinstance(rows,list):raise ValueError('Invalid candle list')
     found={}
@@ -49,15 +53,20 @@ def normalize_candles(payload,start,end):
 def _fetch(symbol,start,end):
     until=market.cooldown()
     if until>time.time():return market.blocked(until)
-    params={'symbol':symbol[:-4]+'-USDT','type':'1day','startAt':start,'endAt':end-1}
+    pair = symbol[:-3]+'-BTC' if symbol in BTC_HISTORY else symbol[:-4]+'-USDT'
+    params={'symbol':pair,'type':'1day','startAt':start,'endAt':end-1}
     request=urllib.request.Request(CANDLES_URL+'?'+urllib.parse.urlencode(params),headers={'User-Agent':'KairosKuCoin/1.1','Accept':'application/json'})
     try:
         with urllib.request.urlopen(request,timeout=12) as response:
             body=response.read(4*1024*1024+1)
             if len(body)>4*1024*1024:raise ValueError('Candle response too large')
             payload=json.loads(body)
-            if str(payload.get('code'))=='429000':
+            code, message = market.provider_details(payload)
+            if code=='429000':
                 until=market.retry_deadline(response.headers,time.time());market.cooldown(until);return market.blocked(until)
+            if code != '200000':
+                return market.failure('KuCoin candle API status not OK', provider_code=code,
+                                      provider_message=message, error_category='CANDLE_API')
         return normalize_candles(payload,start,end)
     except urllib.error.HTTPError as exc:
         if exc.code in (418,429):
@@ -67,8 +76,8 @@ def _fetch(symbol,start,end):
 
 
 def ohlcv(symbol='BTCUSDT',interval='1d',limit=999,*,now=None):
-    if symbol not in market.SYMBOLS or interval!='1d' or type(limit)!=int or not 1<=limit<=1500:
-        return market.failure('Use an approved TOKENUSDT, interval1d, limit1..1500')
+    if (symbol not in market.SYMBOLS and symbol not in BTC_HISTORY) or interval!='1d' or type(limit)!=int or not 1<=limit<=1500:
+        return market.failure('Use an approved TOKENUSDT or TOKENBTC, interval1d, limit1..1500')
     now=time.time() if now is None else now
     end=int(now//DAY)*DAY;start=end-limit*DAY
     try:
