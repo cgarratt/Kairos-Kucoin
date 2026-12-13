@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from fastmcp import Client
+from starlette.testclient import TestClient
 import server
 
 class Discovery(unittest.IsolatedAsyncioTestCase):
@@ -28,7 +29,7 @@ class Discovery(unittest.IsolatedAsyncioTestCase):
             async with Client(server.mcp) as client:
                 result=await client.call_tool('get_kairos_kucoin_service_info',{})
                 body=json.loads(result.content[0].text)
-                self.assertEqual(body['version'],'1.1.1')
+                self.assertEqual(body['version'],'1.1.2')
                 self.assertEqual(body['expected_tool_count'],4)
                 for name,args in [('get_kairos_kucoin_ohlcv',{'symbol':'BTCUSDT','interval':'1d','limit':90}),('get_kairos_kucoin_history_snapshot',{})]:
                     result=await client.call_tool(name,args)
@@ -36,6 +37,17 @@ class Discovery(unittest.IsolatedAsyncioTestCase):
                     self.assertTrue(json.loads(result.content[0].text)['test_only'])
                 one.assert_called_once_with('BTCUSDT','1d',90)
                 all_series.assert_called_once_with()
+
+class Health(unittest.TestCase):
+    def test_http_health_observes_only_local_status(self):
+        with patch.object(server, 'spot_health', return_value={'status': 'NOT_CHECKED'}), \
+             patch.object(server, 'spot_prices') as spot, TestClient(server.mcp.http_app()) as client:
+            response = client.get('/health')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['upstream_spot']['status'], 'NOT_CHECKED')
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        spot.assert_not_called()
+
 
 class Packaging(unittest.TestCase):
     def test_exact_docker_copy_context_imports_all_four(self):
