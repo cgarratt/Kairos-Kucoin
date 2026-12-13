@@ -156,7 +156,7 @@ def spot_prices(symbols=None):
             status = None
             payload = None
             try:
-                req=urllib.request.Request(URL,headers={'User-Agent':'KairosKuCoin/1.1.2','Accept':'application/json'})
+                req=urllib.request.Request(URL,headers={'User-Agent':'KairosKuCoin/1.2.0','Accept':'application/json'})
                 with urllib.request.urlopen(req,timeout=12) as response:
                     status=response.status
                     body=response.read(8*1024*1024+1)

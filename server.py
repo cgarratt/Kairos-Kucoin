@@ -14,14 +14,14 @@ mcp=FastMCP('Kairos KuCoin Market Data')
 
 @mcp.custom_route('/health', methods=['GET'])
 async def health(request):
-    return JSONResponse({'status': 'UP', 'service': 'MCP_KuCoin', 'version': '1.1.2',
+    return JSONResponse({'status': 'UP', 'service': 'MCP_KuCoin', 'version': '1.2.0',
                          'upstream_spot': spot_health()}, headers={'Cache-Control': 'no-store'})
 
 
 @mcp.tool()
 def get_kairos_kucoin_service_info() -> dict:
     """Local release identity and capabilities; no upstream API request."""
-    return {'service':'MCP_KuCoin','version':'1.1.2',
+    return {'service':'MCP_KuCoin','version':'1.2.0',
             'release_suite':'2026.11.04.1','read_only':True,'expected_tool_count':len(EXPECTED_TOOLS),
             'expected_tools':list(EXPECTED_TOOLS),'data_scope':'Primary KuCoin Spot and closed daily history, separate from Binance'}
 
@@ -32,7 +32,7 @@ def get_kairos_kucoin_spot_prices(symbols: list[str] | None = None) -> dict:
 
 @mcp.tool()
 def get_kairos_kucoin_ohlcv(symbol: str = 'BTCUSDT', interval: str = '1d', limit: int = 999) -> dict:
-    """Closed UTC KuCoin daily OHLCV only. Incremental SQLite cache; gaps fail, short leading listing history explicit. No mixed providers, max1500."""
+    """Also accepts ETH/SOL/LINK/HBAR/SUI/ONDO/PUMP/PEPE + BTC (e.g. ETHBTC) where listed. Closed UTC KuCoin daily OHLCV only. Incremental SQLite cache; gaps fail, short leading listing history explicit. No mixed providers, max1500."""
     return ohlcv(symbol,interval,limit)
 
 @mcp.tool()

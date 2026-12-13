@@ -54,7 +54,7 @@ async def verify(url, expected_version, probe_spot):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description='Verifica cuatro herramientas publicadas y versión remota')
     parser.add_argument('url',help='Endpoint HTTPS del servicio existente, terminado en /mcp')
-    parser.add_argument('--expected-version', default='1.1.2')
+    parser.add_argument('--expected-version', default='1.2.0')
     parser.add_argument('--spot', action='store_true', help='Realiza una consulta Spot de solo lectura')
     args=parser.parse_args()
     raise SystemExit(asyncio.run(verify(args.url, args.expected_version, args.spot)))

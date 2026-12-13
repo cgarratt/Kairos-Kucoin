@@ -29,7 +29,7 @@ class Discovery(unittest.IsolatedAsyncioTestCase):
             async with Client(server.mcp) as client:
                 result=await client.call_tool('get_kairos_kucoin_service_info',{})
                 body=json.loads(result.content[0].text)
-                self.assertEqual(body['version'],'1.1.2')
+                self.assertEqual(body['version'],'1.2.0')
                 self.assertEqual(body['expected_tool_count'],4)
                 for name,args in [('get_kairos_kucoin_ohlcv',{'symbol':'BTCUSDT','interval':'1d','limit':90}),('get_kairos_kucoin_history_snapshot',{})]:
                     result=await client.call_tool(name,args)
