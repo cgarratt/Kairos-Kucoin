@@ -1,11 +1,11 @@
 {
   "component": "MCP_KuCoin",
-  "version": "1.1.2",
-  "release_suite": "2026.11.04.1",
+  "version": "1.2.0",
+  "release_suite": "2026.12.13.1",
   "compatible_versions": {
     "KairosWeb": "3.0.39",
     "KairosGPT": "1.3.18",
-    "MCP_KuCoin": "1.1.2",
+    "MCP_KuCoin": "1.2.0",
     "MCP_Binance": "5.4.1",
     "MCP_Hyperliquid": "1.0.1",
     "MASTER_schema": "5.0.0"
@@ -19,8 +19,11 @@
   "changes": [
     "Sanitized KuCoin Spot upstream diagnostics",
     "Passive HTTP health endpoint",
-    "Numeric/string success code normalization without quote validation changes"
+    "Numeric/string success code normalization without quote validation changes",
+    "Spot BTC quote history where listed; no valuation or execution changes",
+    "Sanitized candle diagnostics"
   ],
   "fastmcp": "2.14.7",
-  "production_baseline_commit": "a6b4e31c0ce995c9f6a79fcc600278651123f6db"
+  "production_baseline_commit": "a6b4e31c0ce995c9f6a79fcc600278651123f6db",
+  "local_tests_passed": 34
 }

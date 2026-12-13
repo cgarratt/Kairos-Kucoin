@@ -22,7 +22,7 @@ async def health(request):
 def get_kairos_kucoin_service_info() -> dict:
     """Local release identity and capabilities; no upstream API request."""
     return {'service':'MCP_KuCoin','version':'1.2.0',
-            'release_suite':'2026.11.04.1','read_only':True,'expected_tool_count':len(EXPECTED_TOOLS),
+            'release_suite':'2026.12.13.1','read_only':True,'expected_tool_count':len(EXPECTED_TOOLS),
             'expected_tools':list(EXPECTED_TOOLS),'data_scope':'Primary KuCoin Spot and closed daily history, separate from Binance'}
 
 @mcp.tool()
